@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>NtePlanner.App</RootNamespace>
+    <AssemblyName>NTE Planner</AssemblyName>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en;de</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <!-- Start content for a first start without internet, made with "nteplanner-cli seed build/seed.zip". -->
+  <ItemGroup Condition="Exists('../build/seed.zip')"><EmbeddedResource Include="../build/seed.zip" LogicalName="seed.zip" /></ItemGroup>
+  <ItemGroup><Resource Include="app.ico" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <ProjectReference Include="../packages/core/Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,47 @@
+# Pushing a tag vX.Y.Z (matching VERSION) builds the setup and publishes it as a GitHub Release.
+# It becomes "latest", where the app looks for updates.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows: # not signed: there is no certificate for Windows
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches VERSION
+        shell: bash
+        run: '[ "$GITHUB_REF_NAME" = "v$(tr -d "\r\n" < VERSION)" ]'
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - name: Test
+        run: dotnet test tests
+      - name: Build the app and its setup
+        run: setup\build.ps1
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: build/setup/, if-no-files-found: error }
+
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: release, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION); notes=$(awk -v v="$version" '/^## / {on=($2==v); next} on' CHANGELOG.md)
+          gh release create "$GITHUB_REF_NAME" --latest --verify-tag --title "NTE Planner $version" --notes "$notes" release/*

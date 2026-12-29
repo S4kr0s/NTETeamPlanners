@@ -1,0 +1,10 @@
+bin/
+obj/
+build/
+*.user
+.vs/
+.DS_Store
+# account data and recordings never go into the repo
+*.pcap
+*.pcapng
+/private/
