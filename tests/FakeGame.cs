@@ -59,10 +59,11 @@ sealed class FakeGame : IGameFiles
         new { EffectID = "resonance_1", Title = T("res"), Desc = T("res_text"), AwakenType = "EAwakenEffect::Awaken_Resonance" },
     } } };
 
-    static object Item(string type, string name, string quality = "BLUE", object? data = null, string[]? tags = null, string source = "None") => new
+    static object Item(string type, string name, string quality = "BLUE", object? data = null, string[]? tags = null, string source = "None", string? box = null) => new
     {
         ItemType = "EItemType::ITEM_TYPE_" + type, ItemName = T(name), ItemQuality = "EItemQuality::ITEM_QUALITY_" + quality,
         ItemIcon = Icon(name), ItemTags = tags ?? [], ElementData = data, OutputSourceID = source,
+        ToolDatas = box is null ? new object?[] { null } : [new { TreasureBoxType = "E::ITEM_TREASURE_BOX_TYPE_OPTIONAL", DropID = box }],
     };
 
     static object Curve(params (double Time, double Value)[] keys) => new { Keys = keys.Select(k => new { k.Time, k.Value }) };
@@ -142,8 +143,14 @@ sealed class FakeGame : IGameFiles
             ["ArcExp"] = Item("FORK_MATERIAL", "arcexp", data: new { EXP = 100, CostGold = "gold:3" }), ["GearExp"] = Item("EQUIPMENT_MATERIAL", "gearexp", data: new { EXP = 100, CostGold = "gold:2" }),
             ["Drop_1"] = Item("CONSUMABLE", "drop1"), ["Drop_2"] = Item("CONSUMABLE", "drop2"), ["Drop_3"] = Item("CONSUMABLE", "drop3"), ["World"] = Item("CONSUMABLE", "world"),
             ["Boss"] = Item("CONSUMABLE", "boss", source: "boss_source"), ["ArcStone"] = Item("CONSUMABLE", "arcstone"), ["Shard"] = Item("CHARACTER_FRAGMENT", "shard"), ["Shard2"] = Item("CHARACTER_FRAGMENT", "shard"),
-            ["Flowers"] = Item("CONSUMABLE", "flowers", tags: ["Gift"]), ["Chair"] = Item("FURNITURE", "no text for this"),
+            ["Flowers"] = Item("CONSUMABLE", "flowers", tags: ["Gift"]), ["Chair"] = Item("FURNITURE", "no text for this"), ["Box"] = Item("CONSUMABLE", "box", box: "drop_box"),
         });
+        g.Table("Drop/Client/ClientDropGroupDataTable", new Dictionary<string, object>
+        {
+            ["Drop_Box_0"] = new { SequenceId = "list_drop", ModifyNum = 8, DropConditions = Array.Empty<object>() }, ["Drop_Box_7"] = new { SequenceId = "list_coins", ModifyNum = 150_000, DropConditions = Array.Empty<object>() },
+            ["drop_box_big_0"] = new { SequenceId = "list_drop", ModifyNum = 99, DropConditions = Array.Empty<object>() },
+        });
+        g.Table("Drop/DropSequenceDataTable", new Dictionary<string, object> { ["list_drop_0"] = new { ItemID = "drop_1", SequenceNumType = "E::FIXED", Num = 1 }, ["list_coins_0"] = new { ItemID = "gold", SequenceNumType = "E::FIXED", Num = 1 } });
         g.Table("Food/DT_FoodItemData", new Dictionary<string, object> { ["Cake"] = Item("COOK_FOOD", "cake") });
         g.Table("LacrimosaCollection/DT_LacrimosaCollectionData", new Dictionary<string, object> { ["GA_bear"] = new { MonsterName = T("bear"), SkillDescription = T("bear_text"), MonsterTextureSmall = Icon("Bear") } });
         g.Table("LikeabilitySystem/DT_LikeabilityRoleData", new Dictionary<string, object> { ["10"] = new { LevelInfo = new[] { new { MaxValue = 100 }, new { MaxValue = 500 } } } });
@@ -172,7 +179,7 @@ sealed class FakeGame : IGameFiles
             ["res"] = "Echo", ["res_text"] = "More.", ["crit"] = "CRIT Rate", ["atk"] = "ATK", ["atk_bonus"] = "ATK Bonus", ["fire"] = "Fire", ["liquid"] = "Liquid", ["suit"] = "Suit", ["suit_text"] = "Strong.",
             ["core"] = "Cartridge", ["bar"] = "Bar", ["dot"] = "Dot", ["arc"] = "Cat", ["effect"] = "Greed", ["effect_text"] = "Increases DMG by <lv>{1}</> for every <lv>{0}</> Fons the wearer holds, up to <lv>10</> stacks.",
             ["slots"] = "Increases {0} by {1}% for each Module.", ["gold"] = "Beetle Coin", ["fons"] = "Fons", ["exp1"] = "Guide", ["exp2"] = "Big Guide", ["arcexp"] = "Dye", ["gearexp"] = "Oil", ["drop1"] = "Whisper", ["drop2"] = "Shout",
-            ["drop3"] = "Scream", ["world"] = "Tear", ["boss"] = "Stamp", ["arcstone"] = "Seed", ["shard"] = "Shard", ["flowers"] = "Flowers", ["boss_place"] = "Big Boss",
+            ["drop3"] = "Scream", ["world"] = "Tear", ["boss"] = "Stamp", ["arcstone"] = "Seed", ["shard"] = "Shard", ["flowers"] = "Flowers", ["boss_place"] = "Big Boss", ["box"] = "Box",
         };
         var de = en.ToDictionary(x => x.Key, x => x.Value);
         de["npc"] = "Neuling"; de["effect_text"] = "Erhöht SCH um <lv>{1}</> je <lv>{0}</> Fons, bis zu 10 Stapel."; de["slots"] = "Erhöht {0} um {1} % je Modul."; de["fire"] = "Feuer"; de["gold"] = "Käfermünze";

@@ -18,9 +18,9 @@ public sealed record Catalog
     /// <summary>
     /// Raise it whenever the builder would make another catalog from the same game data: a new or changed property,
     /// a new section, a corrected reading. Installed apps then rebuild even if the game data did not change.
-    /// 2: other forms, bonds, gifts, learned forms, recipes, refinements.
+    /// 2: other forms, bonds, gifts, learned forms, recipes, refinements. 3: contents of selection boxes.
     /// </summary>
-    public const int CurrentFormat = 2;
+    public const int CurrentFormat = 3;
     /// <summary>Older files from this format on stay in use until the rebuild is done. Raise it to
     /// <see cref="CurrentFormat"/> when a property changes its type or meaning; new properties do not need that.</summary>
     public const int OldestUsableFormat = 1;
@@ -256,6 +256,8 @@ public sealed record Item
     public int SortOrder { get; init; }
     /// <summary>Where it drops, as the game says it.</summary>
     public List<Text> Sources { get; init; } = [];
+    /// <summary>Set for a box that gives one of these when it is opened. Empty if the data does not say what is in it.</summary>
+    public List<Cost>? Choices { get; init; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<ItemCategory>))]

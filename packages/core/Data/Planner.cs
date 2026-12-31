@@ -39,10 +39,18 @@ public sealed record ItemNeed(string ItemId, long Need, long Have)
 }
 
 /// <summary>Experience of one kind and the items to use for it. <see cref="Surplus"/> is what the last item of each part gives too much.</summary>
-public sealed record ExpNeed(ItemCategory Category, long Exp, List<Cost> Items, List<Cost> UseCost, long Surplus);
+public sealed record ExpNeed(ItemCategory Category, long Exp, List<Cost> Items, List<Cost> UseCost, long Surplus)
+{
+    /// <summary>What each part takes of it. Empty for a single part.</summary>
+    public List<(NeedPart Part, ExpNeed Need)> Each { get; init; } = [];
+}
 
 /// <summary>So many of a missing item can be made from lower tiers that nothing else in the plan needs.</summary>
-public sealed record Craftable(string ItemId, long Count, List<Cost> From);
+public sealed record Craftable(string ItemId, long Count, List<Cost> From)
+{
+    /// <summary>What is crafted for it, lowest tier first: the tiers in between, then the item itself.</summary>
+    public List<Cost> Steps { get; init; } = [];
+}
 
 public sealed record Needs
 {
@@ -72,6 +80,21 @@ public static class Planner
         foreach (var piece in gear) AddGear(piece.Id, piece.Level, catalog, target, parts, notRead);
         foreach (var id in target.GearIds) AddGear(id, 0, catalog, target, parts, notRead);
         return Sum(parts, notRead, catalog, inventory);
+    }
+
+    /// <summary>
+    /// What a character needs to its maximum, with the arc and gear it wears. From the start if it is not owned or
+    /// <paramref name="fromStart"/> asks for it.
+    /// </summary>
+    public static Needs ToMaximum(string characterId, OwnedCharacter? owned, OwnedArc? arc, IEnumerable<OwnedGear> gear, Catalog catalog,
+        NeedScope scope, IReadOnlyDictionary<string, long>? inventory = null, bool fromStart = false)
+    {
+        if (!scope.Arc) arc = null;
+        var worn = scope.Console ? gear.ToList() : [];
+        var target = new Target { CharacterId = characterId, CityAbilities = scope.CityAbilities, Awakening = scope.Awakening ? catalog.Find(characterId)?.Awakenings.Count : null };
+        return fromStart || owned is null
+            ? For(null, null, [], catalog, target with { ArcId = arc?.Id, GearIds = [.. worn.Select(g => g.Id)] }, inventory)
+            : For(owned, arc, worn, catalog, target, inventory);
     }
 
     /// <summary>
@@ -219,17 +242,17 @@ public static class Planner
     {
         var kinds = ExpKinds(category, catalog);
         var left = new Dictionary<string, long>(have, StringComparer.OrdinalIgnoreCase);
-        var each = new List<ExpNeed>();
+        var each = new List<(NeedPart Part, ExpNeed Need)>();
         foreach (var part in parts)
         {
             var need = ExpItems(part.Exp, category, kinds, left);
             foreach (var item in need.Items) left[item.ItemId] = Math.Max(0, left.GetValueOrDefault(item.ItemId) - item.Count);
-            each.Add(need);
+            each.Add((part, need));
         }
-        return new ExpNeed(category, each.Sum(e => e.Exp), Total(each.SelectMany(e => e.Items)), Total(each.SelectMany(e => e.UseCost)), each.Sum(e => e.Surplus));
+        return new ExpNeed(category, each.Sum(e => e.Need.Exp), Total(each.SelectMany(e => e.Need.Items)), Total(each.SelectMany(e => e.Need.UseCost)), each.Sum(e => e.Need.Surplus)) { Each = each };
     }
 
-    static List<Item> ExpKinds(ItemCategory category, Catalog catalog) =>
+    internal static List<Item> ExpKinds(ItemCategory category, Catalog catalog) =>
         [.. catalog.Items.Values.Where(i => i.Category == category && i.Exp > 0).OrderByDescending(i => i.Exp)];
 
     /// <summary>
@@ -267,7 +290,7 @@ public static class Planner
         }
     }
 
-    static List<Craftable> Craft(List<ItemNeed> items, Catalog catalog, Dictionary<string, long> have)
+    internal static List<Craftable> Craft(List<ItemNeed> items, Catalog catalog, Dictionary<string, long> have)
     {
         var spare = new Dictionary<string, long>(have, StringComparer.OrdinalIgnoreCase);
         foreach (var n in items) spare[n.ItemId] = n.Have - n.Need;
@@ -277,17 +300,17 @@ public static class Planner
         foreach (var n in items.Where(n => n.Missing > 0 && recipes.ContainsKey(n.ItemId)).OrderBy(n => Depth(n.ItemId, [])))
         {
             // The largest number that can be made: all that is missing, or found by halving.
-            var used = Make(n.ItemId, n.Missing);
-            var (made, tooMany) = used is null ? (0, n.Missing) : (n.Missing, n.Missing + 1);
+            var plan = Make(n.ItemId, n.Missing);
+            var (made, tooMany) = plan is null ? (0, n.Missing) : (n.Missing, n.Missing + 1);
             while (tooMany - made > 1)
             {
                 var middle = made + (tooMany - made) / 2;
-                if (Make(n.ItemId, middle) is { } enough) (made, used) = (middle, enough);
+                if (Make(n.ItemId, middle) is { } enough) (made, plan) = (middle, enough);
                 else tooMany = middle;
             }
-            if (made == 0 || used is null) continue;
-            foreach (var (item, count) in used.Where(u => !IsCurrency(u.Key))) spare[item] = spare.GetValueOrDefault(item) - count;
-            result.Add(new Craftable(n.ItemId, made, [.. used.Select(u => new Cost(u.Key, u.Value))]));
+            if (made == 0 || plan is not { } p) continue;
+            foreach (var (item, count) in p.Used.Where(u => !IsCurrency(u.Key))) spare[item] = spare.GetValueOrDefault(item) - count;
+            result.Add(new Craftable(n.ItemId, made, [.. p.Used.Select(u => new Cost(u.Key, u.Value))]) { Steps = Total(p.Steps) });
         }
         return result;
 
@@ -295,11 +318,12 @@ public static class Planner
         // Coins are part of the price, but being short of them does not make the materials useless.
         bool IsCurrency(string item) => catalog.Items.GetValueOrDefault(item)?.Category == ItemCategory.Currency;
 
-        // What making so many takes from the spare items, null if they are not enough.
-        Dictionary<string, long>? Make(string item, long count)
+        // What making so many takes from the spare items and what is made on the way, null if they are not enough.
+        (Dictionary<string, long> Used, List<Cost> Steps)? Make(string item, long count)
         {
+            var steps = new List<Cost>();
             var used = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-            return Add(item, count, []) ? used : null;
+            return Add(item, count, []) ? (used, steps) : null;
 
             bool Add(string item, long count, HashSet<string> above)
             {
@@ -312,6 +336,7 @@ public static class Planner
                     if (needed > direct && !Add(part.ItemId, needed - direct, above)) return false;
                 }
                 above.Remove(item);
+                steps.Add(new Cost(item, count));
                 return true;
             }
         }

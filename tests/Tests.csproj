@@ -11,5 +11,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Using Include="Xunit" />
     <ProjectReference Include="../packages/core/Core.csproj" />
+    <!-- Tests with real account data stay on the machine they belong to. -->
+    <Compile Include="../private/tests/*.cs" />
   </ItemGroup>
 </Project>
