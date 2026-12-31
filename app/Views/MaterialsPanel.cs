@@ -19,7 +19,6 @@ public static class MaterialsPanel
         {
             body.Children.Clear();
             var own = state.Owned(c.Id);
-            var start = fromStart || own is null;
             void Flip(Action change) { change(); Draw(); }
             body.Children.Add(Wrap(8,
             [
@@ -29,13 +28,7 @@ public static class MaterialsPanel
                 Toggle(L.T("Awakening", "Erwachen"), awakening, () => Flip(() => awakening = !awakening)),
                 Toggle(L.T("City abilities", "Stadt-Fähigkeiten"), city, () => Flip(() => city = !city)),
             ]).Pad(0, 0, 0, 16));
-            var ownArc = arc ? state.ArcOf(c.Id) : null;
-            var ownGear = gear ? state.GearOf(c.Id).ToList() : [];
-            var target = new Target { CityAbilities = city, Awakening = awakening ? c.Awakenings.Count : null, CharacterId = c.Id };
-            var needs = start
-                ? Planner.For(null, null, [], state.Catalog, target with { ArcId = ownArc?.Id, GearIds = [.. ownGear.Select(g => g.Id)] }, state.Account?.Items)
-                : Planner.For(own, ownArc, ownGear, state.Catalog, target, state.Account?.Items);
-            body.Children.Add(List(state, needs));
+            body.Children.Add(List(state, Planner.ToMaximum(c.Id, own, state.ArcOf(c.Id), state.GearOf(c.Id), state.Catalog, new(arc, gear, awakening, city), state.Account?.Items, fromStart)));
         }
         Draw();
         return body;

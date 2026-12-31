@@ -46,6 +46,8 @@ public sealed partial class CatalogBuilder
         "DataTable/Inventory/DT_ItemConfig.json",
         "DataTable/Inventory/DT_CapitalItemConfig.json",
         "DataTable/Inventory/DT_ComposeItem.json",
+        "DataTable/Drop/Client/ClientDropGroupDataTable.json",
+        "DataTable/Drop/DropSequenceDataTable.json",
         "DataTable/Food/DT_FoodItemData.json",
         "DataTable/LacrimosaCollection/DT_LacrimosaCollectionData.json",
         "DataTable/LikeabilitySystem/DT_LikeabilityGiftData.json",
@@ -294,8 +296,10 @@ public sealed partial class CatalogBuilder
                 _catalog.ExpTables[pack] = [.. steps];
             }
         }
-        static string PackOf(string id) => id.LastIndexOf('_') is > 0 and var i && int.TryParse(id.AsSpan(i + 1), out _) ? id[..i] : "";
     }
+
+    /// <summary>"char_up_12" is a row of "char_up".</summary>
+    static string PackOf(string id) => id.LastIndexOf('_') is > 0 and var i && int.TryParse(id.AsSpan(i + 1), out _) ? id[..i] : "";
 
     // --- stats, elements, arc types ---
 
@@ -377,6 +381,35 @@ public sealed partial class CatalogBuilder
         // Costs refer to items, so they come after all items are known.
         foreach (var (id, item) in _catalog.Items.Where(i => i.Value.Exp > 0).ToList())
             _catalog.Items[id] = item with { UseCost = ParseCost(CostText("DT_ItemConfig", T("DT_ItemConfig")[id].O("ElementData"), "CostGold")) };
+        Try("boxes", BuildBoxes);
+    }
+
+    /// <summary>
+    /// A selection box names a drop. Each row of the drop is one choice, which names a list with the item:
+    /// box, "drop_x", rows "drop_x_0", "drop_x_1" …, each with "droplist_y", row "droplist_y_0".
+    /// </summary>
+    void BuildBoxes()
+    {
+        var drops = ByPack("ClientDropGroupDataTable");
+        var lists = ByPack("DropSequenceDataTable");
+        Each("DT_ItemConfig", (id, row) =>
+        {
+            var drop = row.A("ToolDatas").Where(t => t.Enum("TreasureBoxType").EndsWith("OPTIONAL", StringComparison.OrdinalIgnoreCase)).Select(t => t.S("DropID")).FirstOrDefault();
+            if (drop is null) return;
+            var choices = drops[drop].Select(d => Choice(d, lists[d.S("SequenceId")].ToList())).ToList();
+            // One choice that cannot be read makes the whole box unknown: a list with a gap would look complete.
+            if (choices.Count == 0 || choices.Contains(null)) { choices = []; _warnings.Add($"{id}: contents of the box are unknown"); }
+            _catalog.Items[id] = _catalog.Items[id] with { Choices = [.. choices.OfType<Cost>()] };
+        });
+
+        ILookup<string, JsonElement> ByPack(string table) => T(table).Rows.ToLookup(r => PackOf(r.Id), r => r.Row, StringComparer.OrdinalIgnoreCase);
+
+        Cost? Choice(JsonElement drop, List<JsonElement> list)
+        {
+            if (list.Count != 1 || drop.A("DropConditions").Any() || !list[0].Enum("SequenceNumType").EndsWith("FIXED", StringComparison.OrdinalIgnoreCase)) return null;
+            var (item, count) = (list[0].S("ItemID"), (long)drop.D("ModifyNum") * (long)list[0].D("Num"));
+            return item == "" || count <= 0 ? null : new Cost(_catalog.Items.GetValueOrDefault(item)?.Id ?? item, count);
+        }
     }
 
     IEnumerable<JsonElement> ItemSources(JsonElement item) =>
@@ -422,7 +455,7 @@ public sealed partial class CatalogBuilder
                 : skills.Contains(id) ? ItemCategory.SkillMaterial
                 : item.Category;
             // Quest items, furniture and the like only need a name, in case the inventory lists them.
-            _catalog.Items[id] = category == ItemCategory.Other
+            _catalog.Items[id] = category == ItemCategory.Other && item.Choices is null
                 ? item with { Icon = null, Description = Text.Empty, Sources = [] }
                 : item with { Category = category };
         }

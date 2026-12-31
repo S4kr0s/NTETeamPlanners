@@ -144,7 +144,7 @@ public sealed class Shell : Window
     public string NameOf(string page) => page switch
     {
         "characters" => L.T("Characters", "Charaktere"), "teams" => L.T("My teams", "Meine Teams"), "inventory" => L.T("Inventory", "Inventar"), "bonds" => L.T("Bonds", "Bindungen"),
-        "builds" => "Builds", "lineups" => L.T("Team ideas", "Team-Ideen"), "tiers" => L.T("Tier lists", "Tier-Listen"), "saved" => L.T("Saved", "Gespeichert"), _ => L.T("Settings", "Einstellungen"),
+        "builds" => "Builds", "lineups" => L.T("Team ideas", "Team-Ideen"), "tiers" => L.T("Tier lists", "Tier-Listen"), "saved" => L.T("Saved", "Gespeichert"), "farming" => L.T("Farming list", "Farmliste"), _ => L.T("Settings", "Einstellungen"),
     };
 
     string shown = "";
@@ -164,6 +164,7 @@ public sealed class Shell : Window
         Entry("tiers", "\uE8CB", NameOf("tiers"));
         Group(L.T("Goals", "Ziele"));
         Entry("saved", "\uE734", NameOf("saved"), state.User.SavedBuilds.Count + state.User.SavedTeams.Count);
+        Entry("farming", "\uE9D5", NameOf("farming"));
         nav.Children.Add(new Border { Height = 18 });
         Entry("settings", "\uE713", NameOf("settings"));
         Status();
@@ -177,6 +178,7 @@ public sealed class Shell : Window
             "lineups" => new TeamBuildsPage(state, this),
             "tiers" => new TierListsPage(state, this),
             "saved" => new SavedPage(state, this),
+            "farming" => new FarmingPage(state, this),
             "goal" when state.User.SavedBuilds.FirstOrDefault(b => b.Id == goal) is { } b => new GoalPage(state, this, b),
             "settings" => new SettingsPage(state, actions),
             _ => new CharactersPage(state, this),
@@ -269,6 +271,11 @@ public sealed class Shell : Window
     // Saving
 
     void Save() { actions.SaveUser(); state.Touch(); }
+
+    /// <summary>Only the page itself shows it, so nothing else is rebuilt.</summary>
+    public void KeepFarming(FarmingChoice choice) { state.User.Farming = choice; actions.SaveUser(); }
+
+    public void Scan() => actions.Scan();
 
     /// <summary>Saves the build and makes it the character's goal.</summary>
     public void SaveBuild(Build b)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Farming list:** everything you still have to farm to max the characters you pick, added up against one inventory. Shows what you can craft, who needs what, and what your selection boxes could cover. Copy it as text.
+
 ## 1.0.0
 
 First public version.

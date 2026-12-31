@@ -9,6 +9,7 @@ A Windows app for your own *Neverness to Everness* account: what every character
 - **All characters on one screen:** level, arc, cartridge, modules with their stats, abilities, awakenings and city abilities.
 - **Builds from five sources in one design:** the game itself, [Prydwen](https://www.prydwen.gg/neverness-to-everness), [Kaiden.gg](https://www.kaiden.gg/nte/), [ntebuild.com](https://www.ntebuild.com/) and [Icy Veins](https://www.icy-veins.com/neverness-to-everness/). Filter by tier, source, role and element. Every card links to its guide.
 - **Goals:** save builds you like. The app shows what is open, better modules you already own, and the materials you still need.
+- **Farming list:** what is left to farm to max all the characters you pick, added up against your one inventory, with crafting and selection boxes.
 - **Teams and tier lists** of the same guides.
 - **Bonds:** every gift with its points and price, the cheapest one lit up.
 - **Stays current:** new characters, costs and builds are fetched by themselves. So are new versions of the app.

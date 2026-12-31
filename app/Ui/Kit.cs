@@ -136,7 +136,7 @@ public static class Kit
         return t;
     }
     /// <summary>Tells screen readers which pill is on.</summary>
-    static void State(DependencyObject b, bool on) => System.Windows.Automation.AutomationProperties.SetItemStatus(b, on ? L.T("on", "an") : L.T("off", "aus"));
+    public static void Mark(DependencyObject b, bool on) => System.Windows.Automation.AutomationProperties.SetItemStatus(b, on ? L.T("on", "an") : L.T("off", "aus"));
     /// <summary>Pick one of several, as pills.</summary>
     public static Border Choice<T>(IEnumerable<(T Value, string Text)> options, T chosen, Action<T> pick) where T : notnull
     {
@@ -149,7 +149,7 @@ public static class Kit
             b.Foreground = on ? Theme.Text : Theme.Muted;
             b.Padding = new(12, 6, 12, 6);
             SetCorner(b, new(9));
-            State(b, on);
+            Mark(b, on);
             row.Children.Add(b);
         }
         return new() { Background = Theme.Card, BorderBrush = Theme.Line, BorderThickness = new(1), CornerRadius = new(12), Padding = new(3), Child = row, HorizontalAlignment = HorizontalAlignment.Left };
@@ -163,7 +163,7 @@ public static class Kit
         b.BorderBrush = on ? Theme.Accent : Theme.Line;
         b.Padding = new(10, 5, 11, 5);
         SetCorner(b, new(20));
-        State(b, on);
+        Mark(b, on);
         return b;
     }
 

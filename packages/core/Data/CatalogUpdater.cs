@@ -129,6 +129,7 @@ public sealed partial class CatalogUpdater(HttpClient http, DataStore store, Sou
         new("recommended skill levels", c => c.GameBuilds.Sum(b => b.SkillLevels.Count)),
         new("recommended layouts", c => c.GameBuilds.Count(b => b.Layout.Count > 0)),
         new("recipes", c => c.Recipes.Count),
+        new("box contents", c => c.Items.Values.Sum(x => x.Choices?.Count ?? 0)),
         new("learned forms", c => c.LearnedForms.Count),
         new("gifts", c => c.Gifts.Count),
         // Offers for a limited time end without anything being wrong.

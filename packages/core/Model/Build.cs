@@ -75,4 +75,22 @@ public sealed record UserData
     public Dictionary<string, string> TeamBuilds { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Teams made in the app, for when the scan has none.</summary>
     public List<OwnedTeam> OwnTeams { get; init; } = [];
+    public FarmingChoice Farming { get; set; } = new();
+}
+
+/// <summary>What counts for a character's maximum, besides its level, ascension and abilities.</summary>
+public sealed record NeedScope(bool Arc = true, bool Console = true, bool Awakening = false, bool CityAbilities = false);
+
+[JsonConverter(typeof(JsonStringEnumConverter<FarmingPick>))]
+public enum FarmingPick { TopRank, Owned, Goals, Own }
+
+/// <summary>What the farming list shows. A pick other than <see cref="FarmingPick.Own"/> follows the account: a new character is in it at once.</summary>
+public sealed record FarmingChoice
+{
+    public FarmingPick Pick { get; init; }
+    /// <summary>Character ids for <see cref="FarmingPick.Own"/>.</summary>
+    public List<string> Characters { get; init; } = [];
+    public NeedScope Scope { get; init; } = new();
+    public bool UseBoxes { get; init; }
+    public bool ShowFinished { get; init; }
 }
